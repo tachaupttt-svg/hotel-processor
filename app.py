@@ -2329,15 +2329,18 @@ def count_guests_rooms(file_bytes):
     room_nat = {}   # room → set{'VN','NN'}
     rm_col = 'Rm' if 'Rm' in df.columns else ('Rm#' if 'Rm#' in df.columns else None)
     for _, row in df.iterrows():
-        vn = _is_vn(row)
-        if vn: guests_vn += 1
-        else:  guests_nn += 1
+        rs = ''
         if rm_col:
             rs = str(row.get(rm_col, '')).strip()
             if rs.endswith('.0'): rs = rs[:-2]
             rs = rs.upper()
-            if rs and not _re.fullmatch(r'9\d{3}', rs):   # loại phòng ảo
-                room_nat.setdefault(rs, set()).add('VN' if vn else 'NN')
+            if rs and _re.fullmatch(r'9\d{3}', rs):   # phòng ảo — bỏ qua cả khách lẫn phòng
+                continue
+        vn = _is_vn(row)
+        if vn: guests_vn += 1
+        else:  guests_nn += 1
+        if rm_col and rs:
+            room_nat.setdefault(rs, set()).add('VN' if vn else 'NN')
 
     rooms_vn = sum(1 for s in room_nat.values() if 'VN' in s)
     rooms_nn = sum(1 for s in room_nat.values() if 'NN' in s)
