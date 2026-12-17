@@ -1592,7 +1592,7 @@ _dm = st.session_state.dark_mode
 if _dm:
     _C = dict(bg="#14161b", surface="#1c1f26", surface2="#20242c", border="#2a2e37",
               text="#eceef1", muted="#9196a0", shadow="rgba(0,0,0,0.35)",
-              btn_bg="#eceef1", btn_text="#14161b", btn_hover="#d7d9de",
+              btn_bg="#2f6fed", btn_text="#ffffff", btn_hover="#255cc7",
               input_bg="#1c1f26", nn_bg="#1b2636", nn_border="#28354a", nn_val="#5b9bf0",
               vn_bg="#2e1f1e", vn_border="#432a28", vn_val="#e8756a",
               surface_t="rgba(28,31,38,0.72)",
