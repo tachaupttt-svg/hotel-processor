@@ -1685,6 +1685,24 @@ def _build_fuji_bg_b64(palette_key):
 
 _bg_b64 = _build_fuji_bg_b64("night" if _dm else "noon")
 
+# Hộp thông báo (success/info/warning/error) mặc định dùng màu nền pastel
+# SÁNG cố định của Streamlit, không theo theme — ở chế độ tối, chữ bị ép
+# sáng màu (theo quy tắc chung bên dưới) nên gần như biến mất trên nền pastel
+# gần trắng đó. Đặt lại nền tối tương ứng cho từng loại, chỉ khi dark mode.
+_alert_css = """
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
+    background: #16332a !important;
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) {
+    background: #16263f !important;
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {
+    background: #3a2f10 !important;
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) {
+    background: #3a1a1e !important;
+}
+""" if _dm else ""
 
 st.markdown(f"""
 <style>
@@ -1725,6 +1743,7 @@ st.markdown(f"""
     [data-testid="stFileUploaderFile"] {{background: {_C['surface2']} !important; color: {_C['text']} !important;}}
     [data-testid="stExpander"] {{border-color: {_C['border']} !important; background: {_C['surface2']} !important;}}
     [data-testid="stExpander"] summary {{color: {_C['text']} !important;}}
+    {_alert_css}
     /* Hiệu ứng trượt-vào nhẹ khi chuyển màn hình */
     @keyframes screenEnter {{
         from {{opacity: 0; transform: translateY(12px);}}
