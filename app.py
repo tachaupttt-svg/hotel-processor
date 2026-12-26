@@ -1359,11 +1359,15 @@ st.markdown("""
         background: #1a1a1a; border-color: #1a1a1a; color: #fff;
     }
     .stButton button[kind="primary"]:hover, .stFormSubmitButton button:hover {background: #333; border-color: #333;}
+    .stButton button[kind="primary"] p, .stButton button[kind="primary"] span,
+    .stButton button[kind="primary"] div {color: #fff !important;}
     .stDownloadButton button {
         border-radius: 8px; font-weight: 600; padding: 0.75rem;
         background: #1a1a1a; border-color: #1a1a1a; color: #fff;
     }
     .stDownloadButton button:hover {background: #333;}
+    .stDownloadButton button p, .stDownloadButton button span,
+    .stDownloadButton button div {color: #fff !important;}
     div[data-testid="stMetric"] {
         background: #ffffff; border: 1px solid #ececec;
         border-radius: 10px; padding: 0.85rem 0.5rem; text-align: center;
