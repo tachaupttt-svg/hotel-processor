@@ -1748,6 +1748,8 @@ def build_arr(book_bytes):
     - Conf# trùng nhau = 1 booking; J = số phòng UNIQUE (loại phòng ảo 9000-9999).
     - CÀ THẺ: Company AGODA/EXPEDIA/CTRIP hoặc Notice chứa "TACC" · THU TIỀN: BOOKING.COM
       hoặc Notice chứa "RC ... C/I" (loại "RC TA", "TACC", "GUEST PAID") · LUNCH IN: "LUNCH".
+    - Riêng CTRIP có Notice chứa "RC PAY CL": note "PAY CL, XÓA HÓA ĐƠN" thay cho CÀ THẺ
+      (không áp dụng cho Agoda/Expedia — các OTA này luôn là CÀ THẺ như cũ).
     """
     import re as _re2
     import numpy as _np
@@ -1798,7 +1800,7 @@ def build_arr(book_bytes):
 
     wb = Workbook(); ws = wb.active; ws.title = 'Sheet1'
     er = 0
-    stats = {'bookings': 0, 'ca_the': 0, 'thu_tien': 0, 'lunch': 0}
+    stats = {'bookings': 0, 'ca_the': 0, 'thu_tien': 0, 'lunch': 0, 'pay_cl': 0}
 
     def _style_row(r):
         for ci in range(1, 11):
@@ -1834,9 +1836,12 @@ def build_arr(book_bytes):
         comp_key = _norm_nat(company)
         _nu = notice.upper()
         labels = []
+        # Riêng Ctrip có "RC PAY CL" trong Notice: xóa hóa đơn đã cà thay vì Cà Thẻ.
+        if comp_key.startswith('ctrip') and 'RC PAY CL' in _nu:
+            labels.append('PAY CL, XÓA HÓA ĐƠN'); stats['pay_cl'] += 1
         # CÀ THẺ: Company là OTA (Agoda/Expedia/Ctrip) HOẶC Notice chứa "TACC"
         # (các OTA khác thanh toán qua tài khoản đại lý — Travel Agent account).
-        if any(comp_key.startswith(x) for x in CA_THE) or 'TACC' in _nu:
+        elif any(comp_key.startswith(x) for x in CA_THE) or 'TACC' in _nu:
             labels.append('CÀ THẺ'); stats['ca_the'] += 1
         elif comp_key.startswith('booking'):
             labels.append('THU TIỀN'); stats['thu_tien'] += 1
@@ -2130,12 +2135,13 @@ if st.session_state.menu == "regcard":
             st.success(f"✅ Đã tạo {_res['count']} regcard"
                        + (" + file ARR!" if _res['arr'] else "!"))
             if _res['arr_stats']:
-                a1, a2, a3, a4, a5 = st.columns(5)
+                a1, a2, a3, a4, a5, a6 = st.columns(6)
                 a1.metric("🖨️ Regcard", _res['count'])
                 a2.metric("📦 Booking", _res['arr_stats']['bookings'])
                 a3.metric("💳 Cà Thẻ", _res['arr_stats']['ca_the'])
                 a4.metric("💵 Thu Tiền", _res['arr_stats']['thu_tien'])
                 a5.metric("🍽️ Lunch In", _res['arr_stats']['lunch'])
+                a6.metric("🧾 Pay CL", _res['arr_stats']['pay_cl'])
             else:
                 st.metric("Số regcard", _res['count'])
 
