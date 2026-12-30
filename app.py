@@ -1804,6 +1804,10 @@ st.markdown(f"""
     }}
     .stButton button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover,
     .stFormSubmitButton button:hover {{background: {_C['btn_hover']}; border-color: {_C['btn_hover']};}}
+    .stButton button[kind="primary"] p, .stButton button[kind="primary"] span,
+    .stButton button[kind="primary"] div,
+    button[data-testid="stBaseButton-primary"] p, button[data-testid="stBaseButton-primary"] span,
+    button[data-testid="stBaseButton-primary"] div {{color: {_C['btn_text']} !important;}}
     /* Nút vô hiệu hoá: giữ độ tương phản dễ đọc ở cả 2 giao diện thay vì
        theo kiểu làm mờ mặc định của Streamlit (dễ biến mất trên nền tối) */
     .stButton button:disabled, button[data-testid="stBaseButton-secondary"]:disabled,
@@ -1816,6 +1820,8 @@ st.markdown(f"""
         background: {_C['btn_bg']}; border-color: {_C['btn_bg']}; color: {_C['btn_text']};
     }}
     .stDownloadButton button:hover {{background: {_C['btn_hover']};}}
+    .stDownloadButton button p, .stDownloadButton button span,
+    .stDownloadButton button div {{color: {_C['btn_text']} !important;}}
     div[data-testid="stMetric"] {{
         background: {_C['surface']}; border: 1px solid {_C['border']};
         border-radius: 10px; padding: 0.85rem 0.5rem; text-align: center;
@@ -2001,6 +2007,8 @@ def build_arr(book_bytes, selected_confs=None):
     - Conf# trùng nhau = 1 booking; J = số phòng UNIQUE (loại phòng ảo 9000-9999).
     - CÀ THẺ: Company AGODA/EXPEDIA/CTRIP hoặc Notice chứa "TACC" · THU TIỀN: BOOKING.COM
       hoặc Notice chứa "RC ... C/I" (loại "RC TA", "TACC", "GUEST PAID") · LUNCH IN: "LUNCH".
+    - Riêng CTRIP có Notice chứa "RC PAY CL": note "PAY CL, XÓA HÓA ĐƠN" thay cho CÀ THẺ
+      (không áp dụng cho Agoda/Expedia — các OTA này luôn là CÀ THẺ như cũ).
 
     selected_confs: nếu có, chỉ lấy các mã Conf# nằm trong danh sách này (để trống = tất cả).
     """
@@ -2056,7 +2064,7 @@ def build_arr(book_bytes, selected_confs=None):
 
     wb = Workbook(); ws = wb.active; ws.title = 'Sheet1'
     er = 0
-    stats = {'bookings': 0, 'ca_the': 0, 'thu_tien': 0, 'lunch': 0}
+    stats = {'bookings': 0, 'ca_the': 0, 'thu_tien': 0, 'lunch': 0, 'pay_cl': 0}
 
     def _style_row(r):
         for ci in range(1, 11):
@@ -2092,9 +2100,12 @@ def build_arr(book_bytes, selected_confs=None):
         comp_key = _norm_nat(company)
         _nu = notice.upper()
         labels = []
+        # Riêng Ctrip có "RC PAY CL" trong Notice: xóa hóa đơn đã cà thay vì Cà Thẻ.
+        if comp_key.startswith('ctrip') and 'RC PAY CL' in _nu:
+            labels.append('PAY CL, XÓA HÓA ĐƠN'); stats['pay_cl'] += 1
         # CÀ THẺ: Company là OTA (Agoda/Expedia/Ctrip) HOẶC Notice chứa "TACC"
         # (các OTA khác thanh toán qua tài khoản đại lý — Travel Agent account).
-        if any(comp_key.startswith(x) for x in CA_THE) or 'TACC' in _nu:
+        elif any(comp_key.startswith(x) for x in CA_THE) or 'TACC' in _nu:
             labels.append('CÀ THẺ'); stats['ca_the'] += 1
         elif comp_key.startswith('booking'):
             labels.append('THU TIỀN'); stats['thu_tien'] += 1
@@ -2425,12 +2436,13 @@ if st.session_state.menu == "regcard":
             st.success(f"✅ Đã tạo {_res['count']} regcard"
                        + (" + file ARR!" if _res['arr'] else "!"))
             if _res['arr_stats']:
-                a1, a2, a3, a4, a5 = st.columns(5)
+                a1, a2, a3, a4, a5, a6 = st.columns(6)
                 a1.metric("🖨️ Regcard", _res['count'])
                 a2.metric("📦 Booking", _res['arr_stats']['bookings'])
                 a3.metric("💳 Cà Thẻ", _res['arr_stats']['ca_the'])
                 a4.metric("💵 Thu Tiền", _res['arr_stats']['thu_tien'])
                 a5.metric("🍽️ Lunch In", _res['arr_stats']['lunch'])
+                a6.metric("🧾 Pay CL", _res['arr_stats']['pay_cl'])
             else:
                 st.metric("Số regcard", _res['count'])
 
@@ -2796,15 +2808,18 @@ def count_guests_rooms(file_bytes):
     room_nat = {}   # room → set{'VN','NN'}
     rm_col = 'Rm' if 'Rm' in df.columns else ('Rm#' if 'Rm#' in df.columns else None)
     for _, row in df.iterrows():
-        vn = _is_vn(row)
-        if vn: guests_vn += 1
-        else:  guests_nn += 1
+        rs = ''
         if rm_col:
             rs = str(row.get(rm_col, '')).strip()
             if rs.endswith('.0'): rs = rs[:-2]
             rs = rs.upper()
-            if rs and not _re.fullmatch(r'9\d{3}', rs):   # loại phòng ảo
-                room_nat.setdefault(rs, set()).add('VN' if vn else 'NN')
+            if rs and _re.fullmatch(r'9\d{3}', rs):   # phòng ảo — bỏ qua cả khách lẫn phòng
+                continue
+        vn = _is_vn(row)
+        if vn: guests_vn += 1
+        else:  guests_nn += 1
+        if rm_col and rs:
+            room_nat.setdefault(rs, set()).add('VN' if vn else 'NN')
 
     rooms_vn = sum(1 for s in room_nat.values() if 'VN' in s)
     rooms_nn = sum(1 for s in room_nat.values() if 'NN' in s)
